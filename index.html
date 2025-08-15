@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Температура с датчиков — ECharts</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts/dist/echarts.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; background: #f4f4f4; }
+        #main { width: 100%; height: 600px; margin: auto; background: #fff; border-radius: 12px; padding: 10px; }
+        .controls { text-align: center; margin-bottom: 20px; }
+        button { margin: 0 5px; padding: 6px 12px; border: none; background: #007bff; color: #fff; border-radius: 6px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+    </style>
+</head>
+<body>
+    <h1 style="text-align:center;">Температура с датчиков</h1>
+    <div class="controls">
+        <button onclick="setRange(24)">Последние 24 часа</button>
+        <button onclick="setRange(168)">Последняя неделя</button>
+        <button onclick="setRange(null)">Всё</button>
+    </div>
+    <div id="main"></div>
+
+    <script>
+        let allData = { x: [], y: [] };
+        let chart;
+
+        async function loadCSV(url) {
+            const response = await fetch(url);
+            const text = await response.text();
+            const rows = text.trim().split("\n").map(r => r.split(","));
+            const x = [];
+            const y = [];
+
+            for (let i = 0; i < rows.length; i++) {
+                const date = rows[i][0];
+                const time = rows[i][1];
+                const temp = rows[i][3];
+                if (!date || !time || !temp) continue;
+                x.push(`${date} ${time}`);
+                y.push(parseFloat(temp));
+            }
+            return { x, y };
+        }
+
+        function drawChart(x, y) {
+            const option = {
+                tooltip: { trigger: 'axis' },
+                xAxis: { type: 'category', data: x },
+                yAxis: { 
+    type: 'value',
+    name: 'Температура (°C)',
+    min: function (value) { return value.min - 5; },
+    max: function (value) { return value.max + 3; }
+}
+,
+                series: [{
+                    data: y,
+                    type: 'line',
+                    smooth: true,
+                    lineStyle: { width: 2, color: '#e74c3c' },
+                    areaStyle: { color: 'rgba(231,76,60,0.2)' }
+                }],
+                dataZoom: [
+                    { type: 'inside', start: 0, end: 100 },
+                    { type: 'slider', start: 0, end: 100 }
+                ]
+            };
+            chart.setOption(option);
+        }
+
+        function setRange(hours) {
+            if (!hours) {
+                drawChart(allData.x, allData.y);
+                return;
+            }
+            const points = hours; // 1 точка = 1 час
+            const start = Math.max(0, allData.x.length - points);
+            drawChart(allData.x.slice(start), allData.y.slice(start));
+        }
+
+        async function init() {
+            allData = await loadCSV('data.csv');
+            chart = echarts.init(document.getElementById('main'));
+            drawChart(allData.x, allData.y);
+        }
+
+        init();
+    </script>
+</body>
+</html>
